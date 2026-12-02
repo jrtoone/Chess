@@ -43,4 +43,33 @@ public class ServerFacade {
             throw new RuntimeException("Unable to communicate with the server" , e);
         }
     }
+
+    public LoginResult login(String username, String password) {
+        var requestBody = new LoginRequest(username, password);
+        String json = new Gson().toJson(requestBody);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(serverUrl + "/session"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        try {
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            if(response.statusCode() == 400){
+                throw new RuntimeException("Please provide a username and password.");
+            }
+            if(response.statusCode() == 401) {
+                throw new RuntimeException("Incorrect username or password.");
+            }
+            if(response.statusCode() != 200) {
+                throw new RuntimeException("Login failed. Please try again.");
+            }
+            return new Gson().fromJson(response.body(), LoginResult.class);
+
+        } catch (java.io.IOException | InterruptedException e) {
+            throw new RuntimeException("unable to communicate with the server", e);
+        }
+    }
 }

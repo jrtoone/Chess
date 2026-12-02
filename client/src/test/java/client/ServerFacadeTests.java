@@ -69,4 +69,41 @@ public class ServerFacadeTests {
         });
     }
 
+    @Test
+    public void loginSuccess() {
+        facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+        LoginResult result = facade.login(
+                "player1",
+                "password123"
+        );
+
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals("player1", result.username());
+        Assertions.assertNotNull(result.authToken());
+        Assertions.assertFalse(result.authToken().isBlank());
+    }
+
+    @Test
+    public void loginIncorrectPassword() {
+        facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+
+        RuntimeException exception = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> facade.login("player1", "wrongPassword")
+        );
+
+        Assertions.assertEquals(
+                "Incorrect username or password.",
+                exception.getMessage()
+        );
+    }
+
 }
