@@ -72,4 +72,26 @@ public class ServerFacade {
             throw new RuntimeException("unable to communicate with the server", e);
         }
     }
+
+    public void logout(String authToken) {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(serverUrl + "/session"))
+                .header("Authorization", authToken)
+                .DELETE()
+                .build();
+        try {
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            if(response.statusCode() == 401) {
+                throw new RuntimeException(("Invalid or expired session."));
+            }
+            if(response.statusCode() != 200) {
+                throw new RuntimeException("Logout failed. Please try again.");
+            }
+        } catch (java.io.IOException | InterruptedException e) {
+            throw new RuntimeException("Unable to communicate with the server", e);
+        }
+    }
 }

@@ -106,4 +106,34 @@ public class ServerFacadeTests {
         );
     }
 
+    @Test
+    public void logoutSuccess() {
+        RegisterResult registered = facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+
+        String authToken = registered.authToken();
+
+        facade.logout(authToken);
+
+        Assertions.assertThrows(RuntimeException.class, () -> {
+            facade.logout(authToken);
+        });
+    }
+
+    @Test
+    public void logoutInvalidToken() {
+        RuntimeException exception = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> facade.logout("invalid-token")
+        );
+
+        Assertions.assertEquals(
+                "Invalid or expired session.",
+                exception.getMessage()
+        );
+    }
+
 }
