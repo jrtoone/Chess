@@ -94,4 +94,36 @@ public class ServerFacade {
             throw new RuntimeException("Unable to communicate with the server", e);
         }
     }
+
+    public CreateGameResult createGame(String authToken, String gameName) {
+        var requestBody = new CreateGameRequest(gameName);
+        String json = new Gson().toJson(requestBody);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(serverUrl + "/game"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", authToken)
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        try {
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            if (response.statusCode() == 400) {
+                throw new RuntimeException("Please provide a valid game name.");
+            }
+
+            if (response.statusCode() == 401) {
+                throw new RuntimeException("Invalid or expired session.");
+            }
+
+            if (response.statusCode() != 200) {
+                throw new RuntimeException("Failed to create game. Please try again.");
+            }
+            return new Gson().fromJson(response.body(), CreateGameResult.class);
+        } catch(java.io.IOException | InterruptedException e) {
+            throw new RuntimeException("Unable to communicate with the server", e);
+        }
+
+    }
 }

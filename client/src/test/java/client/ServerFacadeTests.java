@@ -136,4 +136,33 @@ public class ServerFacadeTests {
         );
     }
 
+    @Test
+    public void createGameSuccess() {
+        RegisterResult registered = facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+
+        CreateGameResult result = facade.createGame(
+                registered.authToken(),
+                "My Chess Game"
+        );
+
+        Assertions.assertNotNull(result);
+        Assertions.assertTrue(result.gameID() > 0);
+    }
+
+    @Test
+    public void createGameInvalidToken() {
+        RuntimeException exception = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> facade.createGame("invalid-token", "My Chess Game")
+        );
+
+        Assertions.assertEquals(
+                "Invalid or expired session.",
+                exception.getMessage()
+        );
+    }
 }
