@@ -124,6 +124,29 @@ public class ServerFacade {
         } catch(java.io.IOException | InterruptedException e) {
             throw new RuntimeException("Unable to communicate with the server", e);
         }
+    }
 
+    public ListGamesResult listGames(String authToken) {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(serverUrl + "/game"))
+                .header("Authorization", authToken)
+                .GET()
+                .build();
+        try {
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            if (response.statusCode() == 401) {
+                throw new RuntimeException("Invalid or expired session.");
+            }
+
+            if (response.statusCode() != 200) {
+                throw new RuntimeException("Failed to retrieve games. Please try again.");
+            }
+            return new Gson().fromJson(response.body(), ListGamesResult.class);
+        } catch (java.io.IOException | InterruptedException e) {
+            throw new RuntimeException("Unable to communicate with the server", e);
+        }
     }
 }

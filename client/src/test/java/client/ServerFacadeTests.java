@@ -165,4 +165,58 @@ public class ServerFacadeTests {
                 exception.getMessage()
         );
     }
+
+    @Test
+    public void listGamesSuccess() {
+        RegisterResult registered = facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+
+        String token = registered.authToken();
+
+        facade.createGame(token, "First Game");
+        facade.createGame(token, "Second Game");
+
+        ListGamesResult result = facade.listGames(token);
+
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.games());
+        Assertions.assertEquals(2, result.games().size());
+
+        Assertions.assertTrue(result.games().stream()
+                .anyMatch(game -> game.gameName().equals("First Game")));
+
+        Assertions.assertTrue(result.games().stream()
+                .anyMatch(game -> game.gameName().equals("Second Game")));
+    }
+
+    @Test
+    public void listGamesInvalidToken() {
+        RuntimeException exception = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> facade.listGames("invalid-token")
+        );
+
+        Assertions.assertEquals(
+                "Invalid or expired session.",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    public void listGamesEmpty() {
+        RegisterResult registered = facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+
+        ListGamesResult result = facade.listGames(registered.authToken());
+
+        Assertions.assertNotNull(result);
+        Assertions.assertNotNull(result.games());
+        Assertions.assertTrue(result.games().isEmpty());
+    }
 }
