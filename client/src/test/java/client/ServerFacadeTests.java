@@ -22,7 +22,6 @@ public class ServerFacadeTests {
         System.out.println("Started test HTTP server on " + port);
     }
 
-
     @BeforeEach
     public void clearDatabase() throws DataAccessException {
         new SQLAuthDAO().clear();
