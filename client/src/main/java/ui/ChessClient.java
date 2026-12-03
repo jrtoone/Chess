@@ -3,6 +3,10 @@ package ui;
 import client.ServerFacade;
 import client.State;
 import java.util.Scanner;
+import model.GameData;
+import java.util.ArrayList;
+import java.util.List;
+import chess.ChessGame;
 
 public class ChessClient {
 
@@ -11,17 +15,24 @@ public class ChessClient {
     private State state;
     private String authToken;
     private String username;
+    private List<GameData> displayedGames = new ArrayList<>();
 
     public ChessClient(ServerFacade facade) {
         this.facade = facade;
         this.scanner = new Scanner(System.in);
         this.state = State.SIGNED_OUT;
     }
+
     public void run() {
         System.out.println("Welcome to Chess! Type 'help' to get started.");
 
         while (state != State.QUIT) {
             System.out.print("[" + state + "] >>> ");
+
+            if (!scanner.hasNextLine()) {
+                state = State.QUIT;
+                break;
+            }
 
             String input = scanner.nextLine().trim();
 
@@ -106,11 +117,129 @@ public class ChessClient {
             authToken = null;
             username = null;
             state = State.SIGNED_OUT;
+            displayedGames.clear();
 
             System.out.println("Successfully logged out.");
         } catch (RuntimeException e) {
             System.out.println("Logout failed: " + e.getMessage());
         }
+    }
+
+    private void createGame() {
+        System.out.print("Game name: ");
+        String gameName = scanner.nextLine().trim();
+
+        try {
+            facade.createGame(authToken, gameName);
+            System.out.println("Successfully created game: " + gameName);
+            displayedGames.clear();
+        } catch (RuntimeException e) {
+            System.out.println("Failed to create game: " + e.getMessage());
+        }
+    }
+
+    private void listGames() {
+        try {
+            var result = facade.listGames(authToken);
+            displayedGames = new ArrayList<>(result.games());
+            if (result.games().isEmpty()) {
+                System.out.println("No games available.");
+                return;
+            }
+
+            int number = 1;
+
+            for (var game : displayedGames) {
+                String white = game.whiteUsername() == null
+                        ? "Available" : game.whiteUsername();
+
+                String black = game.blackUsername() == null
+                        ? "Available" : game.blackUsername();
+
+                System.out.printf(
+                        "%d. %s | White: %s | Black: %s%n",
+                        number, game.gameName(), white, black
+                );
+
+                number++;
+            }
+        } catch (RuntimeException e) {
+            System.out.println("Failed to list games: " + e.getMessage());
+        }
+    }
+
+    private GameData selectGame() {
+        if (displayedGames.isEmpty()) {
+            System.out.println("No games listed. Use 'list' first.");
+            return null;
+        }
+
+        System.out.print("Game number: ");
+        String input = scanner.nextLine().trim();
+
+        try {
+            int number = Integer.parseInt(input);
+
+            if (number < 1 || number > displayedGames.size()) {
+                System.out.println("Invalid game number.");
+                return null;
+            }
+
+            return displayedGames.get(number - 1);
+
+        } catch (NumberFormatException e) {
+            System.out.println("Please enter a valid number.");
+            return null;
+        }
+    }
+
+    private void playGame() {
+        GameData game = selectGame();
+
+        if (game == null) {
+            return;
+        }
+
+        System.out.print("Choose a color (WHITE/BLACK): ");
+        String color = scanner.nextLine().trim().toUpperCase();
+
+        if (!color.equals("WHITE") && !color.equals("BLACK")) {
+            System.out.println("Invalid color. Please choose WHITE or BLACK.");
+            return;
+        }
+
+        try {
+            facade.joinGame(authToken, game.gameID(), color);
+            System.out.println("Successfully joined " + game.gameName()
+                    + " as " + color + "!");
+            ChessGame chessGame = new ChessGame();
+            ChessBoardRenderer renderer = new ChessBoardRenderer();
+
+            renderer.drawBoard(
+                    chessGame.getBoard(),
+                    color.equals("WHITE")
+            );
+        } catch (RuntimeException e) {
+            System.out.println("Failed to join game: " + e.getMessage());
+        }
+    }
+
+    private void observeGame() {
+        GameData game = selectGame();
+
+        if (game == null) {
+            return;
+        }
+
+        System.out.println("Observing game: " + game.gameName());
+        ChessBoardRenderer renderer = new ChessBoardRenderer();
+
+        ChessGame chessGame = new ChessGame();
+
+        renderer.drawBoard(
+                chessGame.getBoard(),
+                true
+        );
     }
 
     private void handlePostLogin(String input) {
@@ -130,6 +259,18 @@ public class ChessClient {
                 break;
             case "logout":
                 logout();
+                break;
+            case "create":
+                createGame();
+                break;
+            case "list":
+                listGames();
+                break;
+            case "play":
+                playGame();
+                break;
+            case "observe":
+                observeGame();
                 break;
             default:
                 System.out.println("Unknown command. Type 'help' for options.");
