@@ -219,4 +219,91 @@ public class ServerFacadeTests {
         Assertions.assertNotNull(result.games());
         Assertions.assertTrue(result.games().isEmpty());
     }
+
+    @Test
+    public void joinGameSuccess() {
+        RegisterResult registered = facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+
+        String token = registered.authToken();
+
+        CreateGameResult created = facade.createGame(
+                token,
+                "My Chess Game"
+        );
+
+        facade.joinGame(token, created.gameID(), "WHITE");
+
+        ListGamesResult games = facade.listGames(token);
+
+        var joinedGame = games.games().stream()
+                .filter(game -> game.gameID() == created.gameID())
+                .findFirst()
+                .orElseThrow();
+
+        Assertions.assertEquals("player1", joinedGame.whiteUsername());
+        Assertions.assertNull(joinedGame.blackUsername());
+    }
+
+    @Test
+    public void joinGameInvalidToken() {
+        RegisterResult registered = facade.register(
+                "player1",
+                "password123",
+                "player1@email.com"
+        );
+
+        CreateGameResult created = facade.createGame(
+                registered.authToken(),
+                "My Chess Game"
+        );
+
+        RuntimeException exception = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> facade.joinGame(
+                        "invalid-token",
+                        created.gameID(),
+                        "WHITE"
+                )
+        );
+
+        Assertions.assertEquals(
+                "Invalid or expired session.",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    public void joinGamePositionTaken() {
+        RegisterResult player1 = facade.register(
+                "player1", "password123", "p1@email.com"
+        );
+
+        RegisterResult player2 = facade.register(
+                "player2", "password456", "p2@email.com"
+        );
+
+        CreateGameResult created = facade.createGame(
+                player1.authToken(), "My Chess Game"
+        );
+
+        facade.joinGame(player1.authToken(), created.gameID(), "WHITE");
+
+        RuntimeException exception = Assertions.assertThrows(
+                RuntimeException.class,
+                () -> facade.joinGame(
+                        player2.authToken(),
+                        created.gameID(),
+                        "WHITE"
+                )
+        );
+
+        Assertions.assertEquals(
+                "That player position is already taken.",
+                exception.getMessage()
+        );
+    }
 }

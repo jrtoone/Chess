@@ -149,4 +149,39 @@ public class ServerFacade {
             throw new RuntimeException("Unable to communicate with the server", e);
         }
     }
+
+    public void joinGame(String authToken, int gameID, String playerColor) {
+        var requestBody = new JoinGameRequest(playerColor, gameID);
+        String json = new Gson().toJson(requestBody);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(serverUrl + "/game"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", authToken)
+                .PUT(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        try {
+            HttpResponse<String> response = httpClient.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+            );
+            if (response.statusCode() == 400) {
+                throw new RuntimeException("Invalid game or player color.");
+            }
+
+            if (response.statusCode() == 401) {
+                throw new RuntimeException("Invalid or expired session.");
+            }
+
+            if (response.statusCode() == 403) {
+                throw new RuntimeException("That player position is already taken.");
+            }
+
+            if (response.statusCode() != 200) {
+                throw new RuntimeException("Failed to join game. Please try again.");
+            }
+
+        } catch (java.io.IOException | InterruptedException e) {
+            throw new RuntimeException("Unable to communicate with the server", e);
+        }
+    }
 }
